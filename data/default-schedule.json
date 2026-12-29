@@ -1,0 +1,50 @@
+[
+  {
+    "id": "slot_01",
+    "date": "2026-12-29",
+    "startTime": "09:00",
+    "endTime": "11:30",
+    "title": "Deep Work: Project Planning",
+    "category": "work",
+    "objectiveId": "",
+    "recipeId": "",
+    "status": "done",
+    "notes": "Review Q1 milestones and push starter repo."
+  },
+  {
+    "id": "slot_02",
+    "date": "2026-12-29",
+    "startTime": "13:00",
+    "endTime": "14:00",
+    "title": "Study: JavaScript LocalStorage & APIs",
+    "category": "studies",
+    "objectiveId": "obj_studies",
+    "recipeId": "",
+    "status": "planned",
+    "notes": "Focus on modular JS and JSON backup."
+  },
+  {
+    "id": "slot_03",
+    "date": "2026-12-29",
+    "startTime": "15:00",
+    "endTime": "16:30",
+    "title": "Bake Sourdough Bread",
+    "category": "kitchen",
+    "objectiveId": "obj_baking",
+    "recipeId": "rec_sourdough_01",
+    "status": "planned",
+    "notes": "Preheat Dutch oven 30 min before baking."
+  },
+  {
+    "id": "slot_04",
+    "date": "2026-12-29",
+    "startTime": "18:00",
+    "endTime": "19:00",
+    "title": "Evening Run / Mobility",
+    "category": "sports",
+    "objectiveId": "obj_sports",
+    "recipeId": "",
+    "status": "planned",
+    "notes": "Easy 5km pace + 10 min stretch."
+  }
+]
