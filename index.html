@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Objectives — Personal Planner</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="nav-container">
+      <a class="brand" href="index.html">🗓 My Planner</a>
+      <nav class="nav-links">
+        <a href="index.html">Schedule</a>
+        <a href="objectives.html" class="active">Objectives</a>
+        <a href="recipes.html">Recipes</a>
+      </nav>
+      <div class="data-actions">
+        <button type="button" class="btn-sm" id="exportBtn">Export JSON</button>
+        <label class="btn btn-sm" style="margin:0;">
+          Import JSON
+          <input type="file" id="importInput" accept=".json" hidden />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section>
+      <h1 style="margin-bottom:0.75rem;">Category Balance</h1>
+      <div class="grid-2" id="categorySummary" style="grid-template-columns:repeat(auto-fit, minmax(160px, 1fr));"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2>7-Day Steps History</h2>
+          <div class="muted" id="goalHitsLabel"></div>
+        </div>
+        <div class="steps-controls">
+          <label class="muted" for="dailyGoalInput">Goal:</label>
+          <input type="number" id="dailyGoalInput" min="500" step="500" />
+          <button type="button" class="btn-sm btn-primary" id="saveGoalBtn">Save Goal</button>
+        </div>
+      </div>
+      <div class="bar-chart" id="stepsChart"></div>
+    </section>
+
+    <section style="display:grid; gap:0.75rem;">
+      <h2>Objectives & Advancements</h2>
+      <div id="objectivesList" style="display:grid; gap:0.75rem;"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>Add Objective</h2>
+      </div>
+      <form id="objectiveForm" class="form-grid">
+        <div class="form-group">
+          <label for="objTitle">Objective Title</label>
+          <input id="objTitle" required placeholder="e.g., Read 12 Books" />
+        </div>
+        <div class="form-group">
+          <label for="objCategory">Category</label>
+          <select id="objCategory">
+            <option value="work">Work</option>
+            <option value="studies">Studies</option>
+            <option value="sports">Sports</option>
+            <option value="kitchen">Kitchen</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="objCurrent">Current Progress</label>
+          <input id="objCurrent" type="number" value="0" min="0" />
+        </div>
+        <div class="form-group">
+          <label for="objTarget">Target</label>
+          <input id="objTarget" type="number" value="10" min="1" required />
+        </div>
+        <div class="form-group">
+          <label for="objUnit">Unit</label>
+          <input id="objUnit" required placeholder="hours, loaves, km..." />
+        </div>
+        <div class="full-width">
+          <button type="submit" class="btn-primary">Add Objective</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script src="js/storage.js"></script>
+  <script src="js/objectives.js"></script>
+</body>
+</html>
