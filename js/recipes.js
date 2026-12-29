@@ -102,7 +102,27 @@ function matchByIngredients() {
   `).join("");
 }
 
-function copyPromptAndOpenGemini() {
+function copyTextSync(text) {
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.style.position = "fixed";
+  textarea.style.left = "-9999px";
+  textarea.style.top = "0";
+  document.body.appendChild(textarea);
+  textarea.focus();
+  textarea.select();
+
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } catch {
+    copied = false;
+  }
+  document.body.removeChild(textarea);
+  return copied;
+}
+
+async function copyPromptAndOpenGemini() {
   const meal = document.getElementById("mealInput").value.trim();
   const statusEl = document.getElementById("finderStatus");
   if (!meal) {
@@ -127,19 +147,27 @@ function copyPromptAndOpenGemini() {
     "```"
   ].join("\n");
 
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(prompt)
-      .then(() => {
-        statusEl.textContent = "Prompt copied! Paste it into Gemini, then copy Gemini's JSON reply into box 2 above.";
-        showToast("Prompt copied!");
-      })
-      .catch(() => {
-        statusEl.textContent = "Opening Gemini. Copy the recipe reply and paste it into box 2 above.";
-      });
-  } else {
-    statusEl.textContent = "Opening Gemini. Paste the recipe reply into box 2 above.";
+  // 1. Copy synchronously first so focus stays on this tab
+  let copied = copyTextSync(prompt);
+
+  // 2. Fallback to modern Clipboard API if needed
+  if (!copied && navigator.clipboard && navigator.clipboard.writeText) {
+    try {
+      await navigator.clipboard.writeText(prompt);
+      copied = true;
+    } catch {
+      copied = false;
+    }
   }
 
+  if (copied) {
+    statusEl.textContent = "Prompt copied! Paste it into Gemini, then copy Gemini's JSON reply into box 2 above.";
+    showToast("Prompt copied!");
+  } else {
+    statusEl.innerHTML = `Could not auto-copy. Copy this prompt manually:<br><textarea readonly style="width:100%; min-height:110px; margin-top:0.4rem;">${escapeHtml(prompt)}</textarea>`;
+  }
+
+  // 3. Open Gemini only after copying finishes
   window.open("https://gemini.google.com/app", "_blank", "noopener");
 }
 
