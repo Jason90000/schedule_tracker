@@ -26,6 +26,26 @@
   </header>
 
   <main class="container">
+    <!-- Ingredient Finder & Gemini Recommendations -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Find Recipes by Ingredients</h2>
+      </div>
+      <div class="form-grid">
+        <div class="form-group full-width">
+          <label for="ingredientQuery">What ingredients do you have? (comma-separated)</label>
+          <input id="ingredientQuery" placeholder="e.g., chicken, garlic, rice, broccoli" />
+        </div>
+        <div class="full-width" style="display:flex; flex-wrap:wrap; gap:0.5rem;">
+          <button type="button" class="btn-primary" id="matchIngredientsBtn">Match My Recipes</button>
+          <button type="button" id="askGeminiBtn">Ask Gemini for Ideas ↗</button>
+          <button type="button" class="btn-sm" id="clearMatchBtn">Clear</button>
+        </div>
+      </div>
+      <div id="matchResults" style="margin-top:0.9rem; display:grid; gap:0.6rem;"></div>
+    </section>
+
+    <!-- Recipe Library -->
     <section class="card">
       <div class="card-header">
         <h1>Recipe Library</h1>
@@ -39,6 +59,7 @@
       <div class="recipe-grid" id="recipeGrid"></div>
     </section>
 
+    <!-- Add Recipe Form -->
     <section class="card">
       <div class="card-header">
         <h2>Add Recipe</h2>
