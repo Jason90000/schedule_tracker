@@ -1,0 +1,26 @@
+[
+  {
+    "id": "obj_baking",
+    "title": "Master Sourdough Baking",
+    "category": "kitchen",
+    "current": 2,
+    "target": 10,
+    "unit": "loaves"
+  },
+  {
+    "id": "obj_studies",
+    "title": "Finish Web Dev & JS Track",
+    "category": "studies",
+    "current": 6,
+    "target": 20,
+    "unit": "hours"
+  },
+  {
+    "id": "obj_sports",
+    "title": "Consistent Training Sessions",
+    "category": "sports",
+    "current": 4,
+    "target": 12,
+    "unit": "sessions"
+  }
+]
