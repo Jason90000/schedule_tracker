@@ -1,13 +1,5 @@
 let recipesData = [];
 let activeRecipeFilter = "all";
-let lastGeneratedRecipe = null;
-
-const GEMINI_KEY_STORAGE = "planner_gemini_api_key";
-const GEMINI_MODEL = "gemini-3.8-flash";
-
-function getGeminiApiKey() {
-  return (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim();
-}
 
 function renderRecipes() {
   const grid = document.getElementById("recipeGrid");
@@ -57,7 +49,7 @@ function deleteRecipe(id) {
 }
 
 function matchByIngredients() {
-  const raw = document.getElementById("geminiMealInput").value;
+  const raw = document.getElementById("mealInput").value;
   const queryItems = raw
     .toLowerCase()
     .split(",")
@@ -65,8 +57,9 @@ function matchByIngredients() {
     .filter(Boolean);
 
   const box = document.getElementById("matchResults");
+  const statusEl = document.getElementById("finderStatus");
   if (!queryItems.length) {
-    box.innerHTML = `<div class="muted">Type a meal name or ingredients separated by commas.</div>`;
+    statusEl.textContent = "Type a meal name or ingredients separated by commas.";
     return;
   }
 
@@ -86,10 +79,12 @@ function matchByIngredients() {
     .sort((a, b) => b.matched.length - a.matched.length);
 
   if (!scored.length) {
-    box.innerHTML = `<div class="muted">No saved recipes match yet. Click <strong>Get Recipe from Gemini</strong> to generate one!</div>`;
+    statusEl.textContent = "No saved recipes match yet. Click Copy Prompt & Open Gemini!";
+    box.innerHTML = "";
     return;
   }
 
+  statusEl.textContent = "";
   box.innerHTML = scored.map(({ recipe, matched, missing }) => `
     <div class="recipe-card" style="padding:0.75rem;">
       <div class="card-header" style="margin-bottom:0;">
@@ -107,170 +102,123 @@ function matchByIngredients() {
   `).join("");
 }
 
-function renderGeminiPreview(recipe) {
-  const preview = document.getElementById("geminiPreview");
-  preview.innerHTML = `
-    <div class="recipe-card" style="border-color: var(--primary); background:#f8fafc;">
-      <div class="card-header" style="margin-bottom:0;">
-        <strong>✨ ${escapeHtml(recipe.title)}</strong>
-        <span class="badge badge-kitchen">${escapeHtml(recipe.category)}</span>
-      </div>
-      <div class="slot-meta">
-        <span class="badge">Source: gemini</span>
-        <span class="muted">Prep ${recipe.prepMinutes}m · Cook ${recipe.cookMinutes}m</span>
-      </div>
-      <div style="font-size:0.88rem;">
-        <strong>Ingredients:</strong>
-        <ul style="padding-left:1.25rem; margin-top:0.25rem;">
-          ${(recipe.ingredients || []).map((i) => `<li>${escapeHtml(i)}</li>`).join("")}
-        </ul>
-      </div>
-      <pre>${escapeHtml(recipe.sourceValue)}</pre>
-      ${recipe.notes ? `<div class="muted"><strong>Notes:</strong> ${escapeHtml(recipe.notes)}</div>` : ""}
-      <div class="slot-actions">
-        <button type="button" class="btn-sm btn-primary" id="saveGeneratedBtn">Save to Recipe Library</button>
-        <button type="button" class="btn-sm" id="scheduleGeneratedBtn">Save &amp; Schedule</button>
-      </div>
-    </div>
-  `;
-
-  document.getElementById("saveGeneratedBtn").addEventListener("click", () => {
-    saveGeneratedRecipe(false);
-  });
-  document.getElementById("scheduleGeneratedBtn").addEventListener("click", () => {
-    saveGeneratedRecipe(true);
-  });
-}
-
-function saveGeneratedRecipe(redirectToSchedule) {
-  if (!lastGeneratedRecipe) return;
-  const saved = { ...lastGeneratedRecipe, id: "rec_" + Date.now() };
-  recipesData.unshift(saved);
-  saveCollection("recipes", recipesData);
-  renderRecipes();
-  document.getElementById("geminiPreview").innerHTML = "";
-  document.getElementById("geminiStatus").textContent = `Saved "${saved.title}" to your library.`;
-  lastGeneratedRecipe = null;
-  showToast("Recipe saved!");
-
-  if (redirectToSchedule) {
-    window.location.href = `index.html?scheduleRecipe=${encodeURIComponent(saved.id)}`;
-  }
-}
-
-async function generateRecipeWithGemini() {
-  const meal = document.getElementById("geminiMealInput").value.trim();
-  const statusEl = document.getElementById("geminiStatus");
-  const previewEl = document.getElementById("geminiPreview");
-
+function copyPromptAndOpenGemini() {
+  const meal = document.getElementById("mealInput").value.trim();
+  const statusEl = document.getElementById("finderStatus");
   if (!meal) {
-    statusEl.textContent = "Please type a meal name or ingredients first.";
+    statusEl.textContent = "Type a meal name or ingredients first.";
     return;
   }
-
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) {
-    document.getElementById("apiKeyPanel").style.display = "block";
-    statusEl.textContent = "Add your Gemini API key above once, then click Get Recipe from Gemini.";
-    return;
-  }
-
-  const btn = document.getElementById("generateGeminiBtn");
-  btn.disabled = true;
-  statusEl.textContent = `Asking Gemini for "${meal}"...`;
-  previewEl.innerHTML = "";
 
   const categoryHint = activeRecipeFilter === "all" ? "cooking, baking, or meal-prep" : activeRecipeFilter;
   const prompt = [
-    `Create one practical ${categoryHint} recipe for: "${meal}".`,
-    `Respond ONLY with valid JSON (no markdown fences, no extra text) using this exact shape:`,
-    `{`,
-    `  "title": "Recipe Name",`,
-    `  "category": "baking" | "cooking" | "meal-prep",`,
-    `  "prepMinutes": 15,`,
-    `  "cookMinutes": 30,`,
-    `  "ingredients": ["item 1", "item 2"],`,
-    `  "steps": "1. Step one\\n2. Step two\\n3. Step three",`,
-    `  "notes": "Short tip or storage note"`,
-    `}`
+    `Give me one practical ${categoryHint} recipe for: "${meal}".`,
+    `At the end of your reply, include a single JSON code block with this exact shape so I can import it back into my planner:`,
+    "```json",
+    "{",
+    '  "title": "Recipe Name",',
+    '  "category": "baking",',
+    '  "prepMinutes": 15,',
+    '  "cookMinutes": 30,',
+    '  "ingredients": ["item 1", "item 2"],',
+    '  "steps": "1. Step one\\n2. Step two",',
+    '  "notes": "Short tip or storage note"',
+    "}",
+    "```"
   ].join("\n");
 
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey
-        },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: "application/json"
-          }
-        })
-      }
-    );
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(prompt)
+      .then(() => {
+        statusEl.textContent = "Prompt copied! Paste it into Gemini, then copy Gemini's JSON reply into box 2 above.";
+        showToast("Prompt copied!");
+      })
+      .catch(() => {
+        statusEl.textContent = "Opening Gemini. Copy the recipe reply and paste it into box 2 above.";
+      });
+  } else {
+    statusEl.textContent = "Opening Gemini. Paste the recipe reply into box 2 above.";
+  }
 
-    if (!res.ok) {
-      const errText = await res.text();
-      throw new Error(`HTTP ${res.status}: ${errText.slice(0, 180)}`);
+  window.open("https://gemini.google.com/app", "_blank", "noopener");
+}
+
+function parseGeminiReply(rawText) {
+  const fallbackTitle = document.getElementById("mealInput").value.trim() || "Gemini Recipe";
+
+  // 1. Try extracting JSON inside ```json ... ``` or a raw { ... } object
+  const fenceMatch = rawText.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = fenceMatch
+    ? fenceMatch[1].trim()
+    : (rawText.match(/\{[\s\S]*\}/) || [null])[0];
+
+  if (candidate) {
+    try {
+      const parsed = JSON.parse(candidate);
+      const validCat = ["baking", "cooking", "meal-prep"].includes(parsed.category)
+        ? parsed.category
+        : (activeRecipeFilter === "all" ? "cooking" : activeRecipeFilter);
+
+      return {
+        id: "rec_" + Date.now(),
+        title: (parsed.title || fallbackTitle).trim(),
+        category: validCat,
+        sourceType: "gemini",
+        sourceValue: Array.isArray(parsed.steps)
+          ? parsed.steps.join("\n")
+          : String(parsed.steps || parsed.instructions || "").trim(),
+        prepMinutes: Number(parsed.prepMinutes) || 0,
+        cookMinutes: Number(parsed.cookMinutes) || 0,
+        ingredients: Array.isArray(parsed.ingredients)
+          ? parsed.ingredients.map((i) => String(i).trim()).filter(Boolean)
+          : [],
+        notes: String(parsed.notes || "").trim()
+      };
+    } catch {
+      // Fall through to plain-text import below
     }
+  }
 
-    const data = await res.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-    const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
-    const parsed = JSON.parse(cleaned);
+  // 2. Plain-text fallback if no valid JSON was pasted
+  return {
+    id: "rec_" + Date.now(),
+    title: fallbackTitle,
+    category: activeRecipeFilter === "all" ? "cooking" : activeRecipeFilter,
+    sourceType: "gemini",
+    sourceValue: rawText.trim(),
+    prepMinutes: 0,
+    cookMinutes: 0,
+    ingredients: [],
+    notes: "Imported as plain text from Gemini."
+  };
+}
 
-    const validCategory = ["baking", "cooking", "meal-prep"].includes(parsed.category)
-      ? parsed.category
-      : "cooking";
+function importFromGeminiPaste(redirectToSchedule) {
+  const pasteBox = document.getElementById("geminiPasteBox");
+  const statusEl = document.getElementById("finderStatus");
+  const raw = pasteBox.value.trim();
 
-    lastGeneratedRecipe = {
-      id: "rec_preview",
-      title: parsed.title || meal,
-      category: validCategory,
-      sourceType: "gemini",
-      sourceValue: parsed.steps || "",
-      prepMinutes: Number(parsed.prepMinutes) || 0,
-      cookMinutes: Number(parsed.cookMinutes) || 0,
-      ingredients: Array.isArray(parsed.ingredients) ? parsed.ingredients : [],
-      notes: parsed.notes || ""
-    };
+  if (!raw) {
+    statusEl.textContent = "Paste Gemini's reply into box 2 first.";
+    return;
+  }
 
-    statusEl.textContent = "Recipe ready! Review below and save it to your library.";
-    renderGeminiPreview(lastGeneratedRecipe);
-  } catch (err) {
-    console.error(err);
-    statusEl.textContent = `Could not generate recipe: ${err.message}`;
-  } finally {
-    btn.disabled = false;
+  const recipe = parseGeminiReply(raw);
+  recipesData.unshift(recipe);
+  saveCollection("recipes", recipesData);
+  renderRecipes();
+
+  pasteBox.value = "";
+  statusEl.textContent = `Imported "${recipe.title}" into your Recipe Library!`;
+  showToast("Recipe imported!");
+
+  if (redirectToSchedule) {
+    window.location.href = `index.html?scheduleRecipe=${encodeURIComponent(recipe.id)}`;
   }
 }
 
 async function initRecipes() {
   recipesData = await loadCollection("recipes", "data/default-recipes.json");
-
-  const apiKeyInput = document.getElementById("geminiApiKey");
-  apiKeyInput.value = getGeminiApiKey();
-
-  document.getElementById("toggleApiKeyBtn").addEventListener("click", () => {
-    const panel = document.getElementById("apiKeyPanel");
-    panel.style.display = panel.style.display === "none" ? "block" : "none";
-  });
-
-  document.getElementById("saveApiKeyBtn").addEventListener("click", () => {
-    const key = apiKeyInput.value.trim();
-    if (key) {
-      localStorage.setItem(GEMINI_KEY_STORAGE, key);
-      showToast("API key saved in browser");
-    } else {
-      localStorage.removeItem(GEMINI_KEY_STORAGE);
-      showToast("API key cleared");
-    }
-    document.getElementById("apiKeyPanel").style.display = "none";
-  });
 
   document.querySelectorAll(".pill[data-filter]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -281,20 +229,22 @@ async function initRecipes() {
     });
   });
 
-  document.getElementById("generateGeminiBtn").addEventListener("click", generateRecipeWithGemini);
+  document.getElementById("openGeminiBtn").addEventListener("click", copyPromptAndOpenGemini);
   document.getElementById("matchIngredientsBtn").addEventListener("click", matchByIngredients);
-  document.getElementById("clearMatchBtn").addEventListener("click", () => {
-    document.getElementById("geminiMealInput").value = "";
-    document.getElementById("geminiStatus").textContent = "";
-    document.getElementById("geminiPreview").innerHTML = "";
+  document.getElementById("importGeminiBtn").addEventListener("click", () => importFromGeminiPaste(false));
+  document.getElementById("importAndScheduleBtn").addEventListener("click", () => importFromGeminiPaste(true));
+
+  document.getElementById("clearFinderBtn").addEventListener("click", () => {
+    document.getElementById("mealInput").value = "";
+    document.getElementById("geminiPasteBox").value = "";
+    document.getElementById("finderStatus").textContent = "";
     document.getElementById("matchResults").innerHTML = "";
-    lastGeneratedRecipe = null;
   });
 
-  document.getElementById("geminiMealInput").addEventListener("keydown", (e) => {
+  document.getElementById("mealInput").addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      generateRecipeWithGemini();
+      matchByIngredients();
     }
   });
 
