@@ -48,6 +48,72 @@ function deleteRecipe(id) {
   showToast("Recipe removed");
 }
 
+function matchByIngredients() {
+  const raw = document.getElementById("ingredientQuery").value;
+  const queryItems = raw
+    .toLowerCase()
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const box = document.getElementById("matchResults");
+  if (!queryItems.length) {
+    box.innerHTML = `<div class="muted">Type one or more ingredients separated by commas.</div>`;
+    return;
+  }
+
+  const scored = recipesData
+    .map((r) => {
+      const recipeIngs = (r.ingredients || []).map((i) => i.toLowerCase());
+      const matched = queryItems.filter((q) =>
+        recipeIngs.some((ri) => ri.includes(q) || q.includes(ri))
+      );
+      const missing = (r.ingredients || []).filter((orig) => {
+        const lower = orig.toLowerCase();
+        return !queryItems.some((q) => lower.includes(q) || q.includes(lower));
+      });
+      return { recipe: r, matched, missing };
+    })
+    .filter((item) => item.matched.length > 0)
+    .sort((a, b) => b.matched.length - a.matched.length);
+
+  if (!scored.length) {
+    box.innerHTML = `<div class="muted">No saved recipes match those ingredients yet. Try <strong>Ask Gemini for Ideas</strong>!</div>`;
+    return;
+  }
+
+  box.innerHTML = scored.map(({ recipe, matched, missing }) => `
+    <div class="recipe-card" style="padding:0.75rem;">
+      <div class="card-header" style="margin-bottom:0;">
+        <strong>${escapeHtml(recipe.title)}</strong>
+        <span class="badge badge-sports">${matched.length} match${matched.length > 1 ? "es" : ""}</span>
+      </div>
+      <div class="muted">
+        Matched: ${matched.map(escapeHtml).join(", ")}
+        ${missing.length ? ` · Missing: ${missing.map(escapeHtml).join(", ")}` : " · You have everything!"}
+      </div>
+      <div class="slot-actions">
+        <a class="btn btn-sm btn-primary" href="index.html?scheduleRecipe=${encodeURIComponent(recipe.id)}">Schedule this</a>
+      </div>
+    </div>
+  `).join("");
+}
+
+function askGeminiForRecipes() {
+  const raw = document.getElementById("ingredientQuery").value.trim();
+  const cat = activeRecipeFilter === "all" ? "cooking, baking, or meal prep" : activeRecipeFilter;
+  const prompt = raw
+    ? `Suggest 3 ${cat} recipes using mostly these ingredients: ${raw}. For each recipe, include title, prep/cook time, full ingredient list, and short step-by-step instructions so I can paste it into my planner.`
+    : `Suggest 3 ${cat} recipes for the week with prep/cook times, ingredient list, and short step-by-step instructions.`;
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(prompt)
+      .then(() => showToast("Prompt copied! Paste it into Gemini."))
+      .catch(() => showToast("Opening Gemini..."));
+  }
+  window.open("https://gemini.google.com/app", "_blank", "noopener");
+}
+
 async function initRecipes() {
   recipesData = await loadCollection("recipes", "data/default-recipes.json");
 
@@ -58,6 +124,20 @@ async function initRecipes() {
       activeRecipeFilter = btn.dataset.filter;
       renderRecipes();
     });
+  });
+
+  document.getElementById("matchIngredientsBtn").addEventListener("click", matchByIngredients);
+  document.getElementById("askGeminiBtn").addEventListener("click", askGeminiForRecipes);
+  document.getElementById("clearMatchBtn").addEventListener("click", () => {
+    document.getElementById("ingredientQuery").value = "";
+    document.getElementById("matchResults").innerHTML = "";
+  });
+
+  document.getElementById("ingredientQuery").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      matchByIngredients();
+    }
   });
 
   document.getElementById("recipeForm").addEventListener("submit", (e) => {
