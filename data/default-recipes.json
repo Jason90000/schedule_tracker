@@ -1,0 +1,45 @@
+[
+  {
+    "id": "rec_sourdough_01",
+    "title": "Country Sourdough Bread",
+    "category": "baking",
+    "sourceType": "website",
+    "sourceValue": "https://www.theperfectloaf.com/beginners-sourdough-bread/",
+    "prepMinutes": 30,
+    "cookMinutes": 45,
+    "ingredients": [
+      "500g bread flour",
+      "350g warm water",
+      "100g active starter",
+      "10g salt"
+    ],
+    "notes": "Bulk ferment ~4h with 4 sets of stretch & folds every 30 min. Bake at 240°C covered 20 min, uncovered 20–25 min."
+  },
+  {
+    "id": "rec_chicken_bowl_01",
+    "title": "Meal Prep Teriyaki Chicken Bowls",
+    "category": "meal-prep",
+    "sourceType": "gemini",
+    "sourceValue": "1. Dice 600g chicken thighs and pan-sear.\n2. Glaze with 3 tbsp soy sauce, 2 tbsp mirin, 1 tbsp honey, minced garlic.\n3. Portion with steamed rice and roasted broccoli into 4 containers.",
+    "prepMinutes": 15,
+    "cookMinutes": 25,
+    "ingredients": [
+      "600g chicken thighs",
+      "2 cups cooked rice",
+      "1 head broccoli",
+      "Soy sauce, mirin, honey, garlic"
+    ],
+    "notes": "Good in the fridge for 4 days."
+  },
+  {
+    "id": "rec_pasta_memo_01",
+    "title": "Quick Garlic Olive Oil Pasta",
+    "category": "cooking",
+    "sourceType": "memo",
+    "sourceValue": "Slice 4 cloves garlic thin, infuse gently in olive oil with chili flakes. Toss with al dente spaghetti + a splash of pasta water + parsley.",
+    "prepMinutes": 5,
+    "cookMinutes": 12,
+    "ingredients": ["200g spaghetti", "4 cloves garlic", "Olive oil", "Chili flakes"],
+    "notes": "Weeknight go-to."
+  }
+]
