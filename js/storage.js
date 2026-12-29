@@ -1,241 +1,263 @@
-let scheduleData = [];
-let recipesData = [];
-let objectivesData = [];
-let stepsData = { dailyGoal: 8000, logs: [] };
-let activeCategory = "all";
-let selectedDate = getTodayISO();
+const STORAGE_KEYS = {
+  schedule: "planner_schedule_v1",
+  objectives: "planner_objectives_v1",
+  recipes: "planner_recipes_v1",
+  steps: "planner_steps_v1"
+};
 
-function handleUrlStepSync() {
-  const params = new URLSearchParams(window.location.search);
-  const incomingSteps = params.get("steps");
-  const incomingDate = params.get("date") || getTodayISO();
-
-  if (incomingSteps !== null && !isNaN(Number(incomingSteps))) {
-    upsertSteps(incomingDate, Math.max(0, Math.round(Number(incomingSteps))));
-    selectedDate = incomingDate;
-    showToast(`Synced ${Number(incomingSteps).toLocaleString()} steps for ${incomingDate}`);
-    window.history.replaceState({}, document.title, window.location.pathname);
-  }
+function getTodayISO() {
+  const now = new Date();
+  const offset = now.getTimezoneOffset() * 60000;
+  return new Date(now - offset).toISOString().slice(0, 10);
 }
 
-function getStepsForDate(date) {
-  const entry = stepsData.logs.find((l) => l.date === date);
-  return entry ? entry.steps : 0;
+function getOffsetDateISO(daysOffset) {
+  const d = new Date();
+  d.setDate(d.getDate() + daysOffset);
+  const offset = d.getTimezoneOffset() * 60000;
+  return new Date(d - offset).toISOString().slice(0, 10);
 }
 
-function upsertSteps(date, value) {
-  const existing = stepsData.logs.find((l) => l.date === date);
-  if (existing) {
-    existing.steps = value;
-  } else {
-    stepsData.logs.push({ date, steps: value });
-    stepsData.logs.sort((a, b) => a.date.localeCompare(b.date));
-  }
-  saveCollection("steps", stepsData);
-}
-
-function renderStepsWidget() {
-  const count = getStepsForDate(selectedDate);
-  const goal = stepsData.dailyGoal || 8000;
-  const pct = Math.min(100, Math.round((count / goal) * 100));
-
-  document.getElementById("stepsCount").textContent = count.toLocaleString();
-  document.getElementById("stepsGoalLabel").textContent = `${goal.toLocaleString()} goal (${pct}%)`;
-  document.getElementById("stepsBar").style.width = `${pct}%`;
-  document.getElementById("stepsBar").classList.toggle("green", count >= goal);
-  document.getElementById("stepsInput").value = count;
-}
-
-function renderDropdowns() {
-  const recipeSelect = document.getElementById("slotRecipe");
-  const objSelect = document.getElementById("slotObjective");
-
-  recipeSelect.innerHTML = `<option value="">— None —</option>` +
-    recipesData.map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.title)}</option>`).join("");
-
-  objSelect.innerHTML = `<option value="">— None —</option>` +
-    objectivesData.map((o) => `<option value="${escapeHtml(o.id)}">${escapeHtml(o.title)}</option>`).join("");
-}
-
-function renderSchedule() {
-  const list = document.getElementById("scheduleList");
-  const filtered = scheduleData
-    .filter((s) => s.date === selectedDate)
-    .filter((s) => activeCategory === "all" || s.category === activeCategory)
-    .sort((a, b) => a.startTime.localeCompare(b.startTime));
-
-  if (!filtered.length) {
-    list.innerHTML = `<div class="empty-state">No slots scheduled for ${selectedDate} in this view.</div>`;
-    return;
-  }
-
-  list.innerHTML = filtered.map((slot) => {
-    const recipe = recipesData.find((r) => r.id === slot.recipeId);
-    const obj = objectivesData.find((o) => o.id === slot.objectiveId);
-    return `
-      <div class="slot-card ${slot.status === "done" ? "done" : ""}" data-category="${escapeHtml(slot.category)}">
-        <div>
-          <div class="slot-time">${escapeHtml(slot.startTime)} – ${escapeHtml(slot.endTime)}</div>
-          <div class="slot-title">${escapeHtml(slot.title)}</div>
-          ${slot.notes ? `<div class="muted">${escapeHtml(slot.notes)}</div>` : ""}
-          <div class="slot-meta">
-            <span class="badge badge-${escapeHtml(slot.category)}">${escapeHtml(slot.category)}</span>
-            ${obj ? `<span class="badge">🎯 ${escapeHtml(obj.title)}</span>` : ""}
-            ${recipe ? `<button type="button" class="btn-sm" onclick="openRecipeModal('${escapeHtml(recipe.id)}')">📖 ${escapeHtml(recipe.title)}</button>` : ""}
-          </div>
-        </div>
-        <div class="slot-actions">
-          <button type="button" class="btn-sm" onclick="toggleSlotStatus('${escapeHtml(slot.id)}')">
-            ${slot.status === "done" ? "Undo" : "Done"}
-          </button>
-          <button type="button" class="btn-sm btn-danger" onclick="deleteSlot('${escapeHtml(slot.id)}')">Delete</button>
-        </div>
-      </div>
-    `;
-  }).join("");
-}
-
-function toggleSlotStatus(id) {
-  const slot = scheduleData.find((s) => s.id === id);
-  if (!slot) return;
-  slot.status = slot.status === "done" ? "planned" : "done";
-  saveCollection("schedule", scheduleData);
-  renderSchedule();
-}
-
-function deleteSlot(id) {
-  scheduleData = scheduleData.filter((s) => s.id !== id);
-  saveCollection("schedule", scheduleData);
-  renderSchedule();
-  showToast("Slot removed");
-}
-
-function openRecipeModal(id) {
-  const recipe = recipesData.find((r) => r.id === id);
-  if (!recipe) return;
-
-  const sourceHtml = recipe.sourceType === "website"
-    ? `<a class="btn btn-sm" href="${escapeHtml(recipe.sourceValue)}" target="_blank" rel="noopener">Open website recipe ↗</a>`
-    : `<pre>${escapeHtml(recipe.sourceValue)}</pre>`;
-
-  document.getElementById("modalContent").innerHTML = `
-    <div class="card-header">
-      <h2>${escapeHtml(recipe.title)}</h2>
-      <button type="button" class="btn-sm" onclick="closeRecipeModal()">Close</button>
-    </div>
-    <div class="slot-meta" style="margin-bottom:0.75rem;">
-      <span class="badge badge-kitchen">${escapeHtml(recipe.category)}</span>
-      <span class="badge">Source: ${escapeHtml(recipe.sourceType)}</span>
-      <span class="muted">Prep ${recipe.prepMinutes}m · Cook ${recipe.cookMinutes}m</span>
-    </div>
-    <div style="margin-bottom:0.75rem;">
-      <strong>Ingredients</strong>
-      <ul style="padding-left:1.25rem; margin-top:0.25rem; font-size:0.9rem;">
-        ${(recipe.ingredients || []).map((i) => `<li>${escapeHtml(i)}</li>`).join("")}
-      </ul>
-    </div>
-    <div style="margin-bottom:0.75rem;">
-      <strong>Instructions / Source</strong>
-      <div style="margin-top:0.35rem;">${sourceHtml}</div>
-    </div>
-    ${recipe.notes ? `<div class="muted"><strong>Notes:</strong> ${escapeHtml(recipe.notes)}</div>` : ""}
-  `;
-  document.getElementById("recipeModal").classList.add("open");
-}
-
-function closeRecipeModal() {
-  document.getElementById("recipeModal").classList.remove("open");
-}
-
-async function initApp() {
-  [scheduleData, recipesData, objectivesData, stepsData] = await Promise.all([
-    loadCollection("schedule", "data/default-schedule.json"),
-    loadCollection("recipes", "data/default-recipes.json"),
-    loadCollection("objectives", "data/default-objectives.json"),
-    loadCollection("steps", "data/default-steps.json")
-  ]);
-
-  handleUrlStepSync();
-
-  const datePicker = document.getElementById("datePicker");
-  datePicker.value = selectedDate;
-  document.getElementById("slotDate").value = selectedDate;
-
-  datePicker.addEventListener("change", () => {
-    selectedDate = datePicker.value || getTodayISO();
-    document.getElementById("slotDate").value = selectedDate;
-    renderStepsWidget();
-    renderSchedule();
-  });
-
-  document.querySelectorAll(".pill[data-filter]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".pill[data-filter]").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      activeCategory = btn.dataset.filter;
-      renderSchedule();
-    });
-  });
-
-  document.getElementById("saveStepsBtn").addEventListener("click", () => {
-    const val = Math.max(0, parseInt(document.getElementById("stepsInput").value, 10) || 0);
-    upsertSteps(selectedDate, val);
-    renderStepsWidget();
-    showToast("Steps saved");
-  });
-
-  document.querySelectorAll("[data-add-steps]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const next = getStepsForDate(selectedDate) + Number(btn.dataset.addSteps);
-      upsertSteps(selectedDate, next);
-      renderStepsWidget();
-    });
-  });
-
-  document.getElementById("slotForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const slot = {
-      id: "slot_" + Date.now(),
-      date: document.getElementById("slotDate").value,
-      startTime: document.getElementById("slotStart").value,
-      endTime: document.getElementById("slotEnd").value,
-      title: document.getElementById("slotTitle").value.trim(),
-      category: document.getElementById("slotCategory").value,
-      objectiveId: document.getElementById("slotObjective").value,
-      recipeId: document.getElementById("slotRecipe").value,
+const INLINE_DEFAULTS = {
+  schedule: [
+    {
+      id: "slot_01",
+      date: getTodayISO(),
+      startTime: "09:00",
+      endTime: "11:30",
+      title: "Deep Work: Project Planning",
+      category: "work",
+      objectiveId: "",
+      recipeId: "",
+      status: "done",
+      notes: "Review milestones and push starter repo."
+    },
+    {
+      id: "slot_02",
+      date: getTodayISO(),
+      startTime: "13:00",
+      endTime: "14:00",
+      title: "Study: JavaScript LocalStorage & APIs",
+      category: "studies",
+      objectiveId: "obj_studies",
+      recipeId: "",
       status: "planned",
-      notes: document.getElementById("slotNotes").value.trim()
-    };
-    scheduleData.push(slot);
-    saveCollection("schedule", scheduleData);
-    selectedDate = slot.date;
-    datePicker.value = selectedDate;
-    e.target.reset();
-    document.getElementById("slotDate").value = selectedDate;
-    renderStepsWidget();
-    renderSchedule();
-    showToast("Slot added");
-  });
+      notes: "Focus on modular JS and JSON backup."
+    },
+    {
+      id: "slot_03",
+      date: getTodayISO(),
+      startTime: "15:00",
+      endTime: "16:30",
+      title: "Bake Sourdough Bread",
+      category: "kitchen",
+      objectiveId: "obj_baking",
+      recipeId: "rec_sourdough_01",
+      status: "planned",
+      notes: "Preheat Dutch oven 30 min before baking."
+    },
+    {
+      id: "slot_04",
+      date: getTodayISO(),
+      startTime: "18:00",
+      endTime: "19:00",
+      title: "Evening Run / Mobility",
+      category: "sports",
+      objectiveId: "obj_sports",
+      recipeId: "",
+      status: "planned",
+      notes: "Easy 5km pace + 10 min stretch."
+    }
+  ],
+  objectives: [
+    {
+      id: "obj_baking",
+      title: "Master Sourdough Baking",
+      category: "kitchen",
+      current: 2,
+      target: 10,
+      unit: "loaves"
+    },
+    {
+      id: "obj_studies",
+      title: "Finish Web Dev & JS Track",
+      category: "studies",
+      current: 6,
+      target: 20,
+      unit: "hours"
+    },
+    {
+      id: "obj_sports",
+      title: "Consistent Training Sessions",
+      category: "sports",
+      current: 4,
+      target: 12,
+      unit: "sessions"
+    }
+  ],
+  recipes: [
+    {
+      id: "rec_sourdough_01",
+      title: "Country Sourdough Bread",
+      category: "baking",
+      sourceType: "website",
+      sourceValue: "https://www.theperfectloaf.com/beginners-sourdough-bread/",
+      prepMinutes: 30,
+      cookMinutes: 45,
+      ingredients: [
+        "500g bread flour",
+        "350g warm water",
+        "100g active starter",
+        "10g salt"
+      ],
+      notes: "Bulk ferment ~4h with 4 sets of stretch & folds every 30 min. Bake at 240°C covered 20 min, uncovered 20–25 min."
+    },
+    {
+      id: "rec_chicken_bowl_01",
+      title: "Meal Prep Teriyaki Chicken Bowls",
+      category: "meal-prep",
+      sourceType: "gemini",
+      sourceValue: "1. Dice 600g chicken thighs and pan-sear.\n2. Glaze with 3 tbsp soy sauce, 2 tbsp mirin, 1 tbsp honey, minced garlic.\n3. Portion with steamed rice and roasted broccoli into 4 containers.",
+      prepMinutes: 15,
+      cookMinutes: 25,
+      ingredients: [
+        "600g chicken thighs",
+        "2 cups cooked rice",
+        "1 head broccoli",
+        "soy sauce",
+        "mirin",
+        "honey",
+        "garlic"
+      ],
+      notes: "Good in the fridge for 4 days."
+    },
+    {
+      id: "rec_pasta_memo_01",
+      title: "Quick Garlic Olive Oil Pasta",
+      category: "cooking",
+      sourceType: "memo",
+      sourceValue: "Slice 4 cloves garlic thin, infuse gently in olive oil with chili flakes. Toss with al dente spaghetti + a splash of pasta water + parsley.",
+      prepMinutes: 5,
+      cookMinutes: 12,
+      ingredients: [
+        "200g spaghetti",
+        "4 cloves garlic",
+        "olive oil",
+        "chili flakes"
+      ],
+      notes: "Weeknight go-to."
+    }
+  ],
+  steps: {
+    dailyGoal: 8000,
+    logs: [
+      { date: getOffsetDateISO(-6), steps: 6420 },
+      { date: getOffsetDateISO(-5), steps: 8850 },
+      { date: getOffsetDateISO(-4), steps: 9120 },
+      { date: getOffsetDateISO(-3), steps: 5300 },
+      { date: getOffsetDateISO(-2), steps: 10240 },
+      { date: getOffsetDateISO(-1), steps: 8150 },
+      { date: getTodayISO(), steps: 4200 }
+    ]
+  }
+};
 
-  document.getElementById("recipeModal").addEventListener("click", (e) => {
-    if (e.target.id === "recipeModal") closeRecipeModal();
-  });
+function showToast(msg) {
+  let toast = document.getElementById("toast");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "toast";
+    toast.className = "toast";
+    document.body.appendChild(toast);
+  }
+  toast.textContent = msg;
+  toast.classList.add("show");
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+}
 
-  // Pre-fill recipe from recipes.html "Schedule this" link
-  const prefillRecipe = new URLSearchParams(window.location.search).get("scheduleRecipe");
-  if (prefillRecipe) {
-    const r = recipesData.find((item) => item.id === prefillRecipe);
-    if (r) {
-      document.getElementById("slotTitle").value = r.title;
-      document.getElementById("slotCategory").value = "kitchen";
-      document.getElementById("slotRecipe").value = r.id;
+async function loadCollection(key, defaultFile) {
+  const cached = localStorage.getItem(STORAGE_KEYS[key]);
+  if (cached) {
+    try {
+      return JSON.parse(cached);
+    } catch {
+      console.warn(`Corrupted cache for ${key}, reloading default.`);
     }
   }
-
-  renderDropdowns();
-  renderStepsWidget();
-  renderSchedule();
-  wireHeaderDataButtons(initApp);
+  try {
+    const res = await fetch(defaultFile);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    localStorage.setItem(STORAGE_KEYS[key], JSON.stringify(data));
+    return data;
+  } catch (err) {
+    console.warn(`Could not fetch ${defaultFile}, using built-in defaults:`, err);
+    const fallback = JSON.parse(JSON.stringify(INLINE_DEFAULTS[key]));
+    localStorage.setItem(STORAGE_KEYS[key], JSON.stringify(fallback));
+    return fallback;
+  }
 }
 
-document.addEventListener("DOMContentLoaded", initApp);
+function saveCollection(key, data) {
+  localStorage.setItem(STORAGE_KEYS[key], JSON.stringify(data));
+}
+
+async function exportAllData() {
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    schedule: await loadCollection("schedule", "data/default-schedule.json"),
+    objectives: await loadCollection("objectives", "data/default-objectives.json"),
+    recipes: await loadCollection("recipes", "data/default-recipes.json"),
+    steps: await loadCollection("steps", "data/default-steps.json")
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `schedule-backup-${getTodayISO()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast("Backup exported");
+}
+
+function importAllData(file, onComplete) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      ["schedule", "objectives", "recipes", "steps"].forEach((key) => {
+        if (data[key] !== undefined) saveCollection(key, data[key]);
+      });
+      showToast("Backup imported");
+      if (onComplete) onComplete();
+    } catch {
+      alert("Invalid JSON backup file.");
+    }
+  };
+  reader.readAsText(file);
+}
+
+function wireHeaderDataButtons(onReload) {
+  const exportBtn = document.getElementById("exportBtn");
+  const importInput = document.getElementById("importInput");
+  if (exportBtn) exportBtn.addEventListener("click", exportAllData);
+  if (importInput) {
+    importInput.addEventListener("change", (e) => {
+      if (e.target.files[0]) {
+        importAllData(e.target.files[0], onReload);
+        e.target.value = "";
+      }
+    });
+  }
+}
+
+function escapeHtml(str = "") {
+  return String(str).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[c]));
+}
