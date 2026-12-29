@@ -26,50 +26,41 @@
   </header>
 
   <main class="container">
-    <!-- Direct Gemini Recipe Generator -->
+    <!-- 1. Find / Ask Gemini -->
     <section class="card">
       <div class="card-header">
         <div>
-          <h2>Ask Gemini for a Recipe</h2>
-          <div class="muted">Type a meal name to generate the full recipe right here.</div>
-        </div>
-        <button type="button" class="btn-sm" id="toggleApiKeyBtn">API Key Settings</button>
-      </div>
-
-      <!-- Collapsible API Key Storage (saved in browser localStorage only) -->
-      <div id="apiKeyPanel" style="display:none; margin-bottom:0.9rem; padding:0.75rem; background:#f8fafc; border:1px solid var(--border); border-radius:8px;">
-        <div class="form-grid">
-          <div class="form-group" style="grid-column: span 2;">
-            <label for="geminiApiKey">Gemini API Key (stored only in this browser, never in GitHub)</label>
-            <input id="geminiApiKey" type="password" placeholder="Paste your Google AI Studio API key..." />
-          </div>
-          <div class="form-group" style="justify-content:flex-end;">
-            <button type="button" class="btn-sm btn-primary" id="saveApiKeyBtn">Save Key</button>
-          </div>
-        </div>
-        <div class="muted" style="margin-top:0.35rem; font-size:0.78rem;">
-          Get a key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio ↗</a>.
+          <h2>Ask Gemini &amp; Import Recipe</h2>
+          <div class="muted">Generate a recipe in your own Gemini session, then paste the reply straight back here.</div>
         </div>
       </div>
 
       <div class="form-grid">
         <div class="form-group full-width">
-          <label for="geminiMealInput">Meal name (or ingredients you want to use)</label>
-          <input id="geminiMealInput" placeholder="e.g., Japanese Curry, Focaccia Bread, Chicken & Broccoli..." />
+          <label for="mealInput">1. Meal name or ingredients</label>
+          <input id="mealInput" placeholder="e.g., Focaccia Bread, Japanese Curry, chicken & broccoli..." />
         </div>
         <div class="full-width" style="display:flex; flex-wrap:wrap; gap:0.5rem;">
-          <button type="button" class="btn-primary" id="generateGeminiBtn">✨ Get Recipe from Gemini</button>
+          <button type="button" class="btn-primary" id="openGeminiBtn">✨ Copy Prompt &amp; Open Gemini ↗</button>
           <button type="button" id="matchIngredientsBtn">Match My Saved Recipes</button>
-          <button type="button" class="btn-sm" id="clearMatchBtn">Clear</button>
+          <button type="button" class="btn-sm" id="clearFinderBtn">Clear</button>
+        </div>
+
+        <div class="form-group full-width" style="margin-top:0.5rem; padding-top:0.75rem; border-top:1px solid var(--border);">
+          <label for="geminiPasteBox">2. Paste Gemini's reply here to send it back into your app</label>
+          <textarea id="geminiPasteBox" style="min-height:110px;" placeholder="Paste the JSON block (or full Gemini message) here..."></textarea>
+        </div>
+        <div class="full-width" style="display:flex; flex-wrap:wrap; gap:0.5rem;">
+          <button type="button" class="btn-primary" id="importGeminiBtn">Import Recipe</button>
+          <button type="button" id="importAndScheduleBtn">Import &amp; Schedule</button>
         </div>
       </div>
 
-      <div id="geminiStatus" class="muted" style="margin-top:0.65rem;"></div>
-      <div id="geminiPreview" style="margin-top:0.75rem;"></div>
+      <div id="finderStatus" class="muted" style="margin-top:0.65rem;"></div>
       <div id="matchResults" style="margin-top:0.75rem; display:grid; gap:0.6rem;"></div>
     </section>
 
-    <!-- Recipe Library -->
+    <!-- 2. Recipe Library -->
     <section class="card">
       <div class="card-header">
         <h1>Recipe Library</h1>
@@ -83,7 +74,7 @@
       <div class="recipe-grid" id="recipeGrid"></div>
     </section>
 
-    <!-- Manual Add Recipe Form -->
+    <!-- 3. Manual Add Recipe Form -->
     <section class="card">
       <div class="card-header">
         <h2>Add Recipe Manually</h2>
