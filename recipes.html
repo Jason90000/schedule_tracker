@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Recipes — Personal Planner</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="nav-container">
+      <a class="brand" href="index.html">🗓 My Planner</a>
+      <nav class="nav-links">
+        <a href="index.html">Schedule</a>
+        <a href="objectives.html">Objectives</a>
+        <a href="recipes.html" class="active">Recipes</a>
+      </nav>
+      <div class="data-actions">
+        <button type="button" class="btn-sm" id="exportBtn">Export JSON</button>
+        <label class="btn btn-sm" style="margin:0;">
+          Import JSON
+          <input type="file" id="importInput" accept=".json" hidden />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <div class="card-header">
+        <h1>Recipe Library</h1>
+        <div class="filter-bar">
+          <button type="button" class="pill active" data-filter="all">All</button>
+          <button type="button" class="pill" data-filter="baking">Baking</button>
+          <button type="button" class="pill" data-filter="cooking">Cooking</button>
+          <button type="button" class="pill" data-filter="meal-prep">Meal Prep</button>
+        </div>
+      </div>
+      <div class="recipe-grid" id="recipeGrid"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>Add Recipe</h2>
+      </div>
+      <form id="recipeForm" class="form-grid">
+        <div class="form-group">
+          <label for="recTitle">Recipe Name</label>
+          <input id="recTitle" required placeholder="e.g., Focaccia Bread" />
+        </div>
+        <div class="form-group">
+          <label for="recCategory">Category</label>
+          <select id="recCategory">
+            <option value="baking">Baking</option>
+            <option value="cooking">Cooking</option>
+            <option value="meal-prep">Meal Prep</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="recSourceType">Source Type</label>
+          <select id="recSourceType">
+            <option value="gemini">Gemini (paste text)</option>
+            <option value="website">Website (URL)</option>
+            <option value="memo">Memo (notes)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="recPrep">Prep (min)</label>
+          <input id="recPrep" type="number" min="0" value="15" />
+        </div>
+        <div class="form-group">
+          <label for="recCook">Cook/Bake (min)</label>
+          <input id="recCook" type="number" min="0" value="30" />
+        </div>
+        <div class="form-group full-width">
+          <label for="recIngredients">Ingredients (comma-separated)</label>
+          <input id="recIngredients" placeholder="500g flour, 350g water, 10g salt, 7g yeast" />
+        </div>
+        <div class="form-group full-width">
+          <label for="recSourceValue">URL, Gemini Text, or Memo</label>
+          <textarea id="recSourceValue" required placeholder="Paste a website link or recipe steps..."></textarea>
+        </div>
+        <div class="form-group full-width">
+          <label for="recNotes">Personal Notes / Tweaks</label>
+          <textarea id="recNotes" placeholder="Oven temp adjustments, fermentation notes..."></textarea>
+        </div>
+        <div class="full-width">
+          <button type="submit" class="btn-primary">Save Recipe</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script src="js/storage.js"></script>
+  <script src="js/recipes.js"></script>
+</body>
+</html>
